@@ -1,97 +1,148 @@
 <?php
 
-declare(strict_types=1);
-
 namespace app\models;
 
-use yii\base\BaseObject;
+use Yii;
+use yii\db\ActiveRecord;
 use yii\web\IdentityInterface;
 
-class User extends BaseObject implements IdentityInterface
+class User extends ActiveRecord implements IdentityInterface
 {
-    public int|string $id = '';
-    public string $username = '';
-    public string $passwordHash = '';
-    public string $authKey = '';
-    public string $accessToken = '';
-    private static array $_users = [
-        '100' => [
-            'id' => '100',
-            'username' => 'admin',
-            // password: admin
-            'passwordHash' => '$2y$13$gYAywKSkhfZDq9FLNdm7buKnvlRxDexf5xipSMAxQPDUxpaptmZJu',
-            'authKey' => 'test100key',
-            'accessToken' => '100-token',
-        ],
-        '101' => [
-            'id' => '101',
-            'username' => 'demo',
-            // password: demo
-            'passwordHash' => '$2y$13$alRLq1PGVMlGYwS/Y3iy3ewQns1Z8ol8Iq6Zb5k7ZwEhblA1aL29y',
-            'authKey' => 'test101key',
-            'accessToken' => '101-token',
-        ],
-    ];
-    /**
-     * {@inheritdoc}
-     */
-    public static function findIdentity($id): static|null
+    public static function tableName()
     {
-        return isset(self::$_users[$id]) ? new static(self::$_users[$id]) : null;
+        return '{{%users}}';
     }
 
-    /**
-     * {@inheritdoc}
-     */
-    public static function findIdentityByAccessToken($token, $type = null): static|null
+    public function init()
     {
-        foreach (self::$_users as $user) {
-            if ($user['accessToken'] === $token) {
-                return new static($user);
-            }
+        parent::init();
+
+        if ($this->isNewRecord && $this->role === null) {
+            $this->role = 'student';
         }
-
-        return null;
     }
 
-    /**
-     * Finds user by username
-     *
-     * @param string $username
-     * @return static|null
-     */
-    public static function findByUsername(string $username): static|null
+    public function rules()
     {
-        foreach (self::$_users as $user) {
-            if (strcasecmp($user['username'], $username) === 0) {
-                return new static($user);
-            }
-        }
-
-        return null;
+        return [
+            [['username', 'password_hash', 'access_token', 'display_name'], 'required'],
+            [['exp', 'created_at', 'updated_at'], 'integer'],
+            [['avatar'], 'safe'],
+            [['username', 'access_token'], 'unique'],
+            [['username'], 'string', 'max' => 50],
+            [['display_name'], 'string', 'max' => 100],
+            [['role'], 'string', 'max' => 20],
+            [['role'], 'in', 'range' => ['student', 'admin']],
+        ];
     }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function getId(): int|string
+    public static function findIdentity($id)
+    {
+        return static::findOne(['id' => $id]);
+    }
+
+    public static function findIdentityByAccessToken($token, $type = null)
+    {
+        return static::findOne(['access_token' => $token]);
+    }
+
+    public function getId()
     {
         return $this->id;
     }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function getAuthKey(): string|null
+    public function getAuthKey()
     {
-        return $this->authKey;
+        return $this->access_token;
+    }
+
+    public function validateAuthKey($authKey)
+    {
+        return $this->access_token === $authKey;
+    }
+
+    public function validatePassword($password)
+    {
+        return Yii::$app->security->validatePassword(
+            $password,
+            $this->password_hash
+        );
+    }
+
+    public function setPassword($password)
+    {
+        $this->password_hash = Yii::$app->security
+            ->generatePasswordHash($password);
+    }
+
+    public function generateAccessToken()
+    {
+        $this->access_token = Yii::$app->security
+            ->generateRandomString(64);
     }
 
     /**
-     * {@inheritdoc}
+     * ตรวจสอบว่าผู้ใช้เป็น Admin หรือไม่
      */
-    public function validateAuthKey($authKey): bool
+    public function isAdmin(): bool
     {
-        return $this->authKey === $authKey;
+        return $this->role === 'admin';
+    }
+
+    public function getLevel()
+    {
+        return (int) floor($this->exp / 100) + 1;
+    }
+
+    /**
+     * ต้นไม้ที่ปลดล็อกตาม Level ปัจจุบัน
+     */
+    public function getUnlockedTrees(): array
+    {
+        $level = $this->getLevel();
+        $trees = ['cactus'];
+
+        if ($level >= 3) {
+            $trees[] = 'sakura';
+        }
+
+        if ($level >= 5) {
+            $trees[] = 'mushroom';
+        }
+
+        return $trees;
+    }
+
+    /**
+     * รูปแบบข้อมูลผู้ใช้มาตรฐานสำหรับทุก API
+     */
+    public function fields()
+    {
+        return [
+            'id' => function ($model) {
+                return (int) $model->id;
+            },
+            'username',
+            'display_name',
+            'avatar' => function ($model) {
+                $avatar = $model->avatar;
+
+                if (is_string($avatar)) {
+                    $decoded = json_decode($avatar, true);
+                    return $decoded !== null ? $decoded : $avatar;
+                }
+
+                return $avatar;
+            },
+            'exp' => function ($model) {
+                return (int) $model->exp;
+            },
+            'level' => function ($model) {
+                return $model->getLevel();
+            },
+            'unlocked_trees' => function ($model) {
+                return $model->getUnlockedTrees();
+            },
+        ];
     }
 }

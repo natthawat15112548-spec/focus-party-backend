@@ -1,5 +1,12 @@
 <?php
 
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+if (class_exists(\Dotenv\Dotenv::class)) {
+    $dotenv = \Dotenv\Dotenv::createImmutable(dirname(__DIR__));
+    $dotenv->safeLoad();
+}
+
 $params = require __DIR__ . '/params.php';
 $db = require __DIR__ . '/db.php';
 
@@ -30,8 +37,8 @@ $config = [
 
         // Request configuration
         'request' => [
-            'cookieValidationKey' => 'dXTSVwbFq2Wm6SAhyUIqqB-nCW677OhO',
-
+            'cookieValidationKey' => $_ENV['COOKIE_VALIDATION_KEY']
+                ?? throw new \RuntimeException('COOKIE_VALIDATION_KEY is missing'),
             'parsers' => [
                 'application/json' => \yii\web\JsonParser::class,
             ],
@@ -54,6 +61,24 @@ $config = [
                 // API test
                 'GET api/test' => 'api/test',
                 'OPTIONS api/test' => 'api/test',
+
+                // Rooms API
+                'GET api/rooms' => 'room/index',
+                'POST api/rooms' => 'room/create',
+                'GET api/rooms/<id:\d+>' => 'room/view',
+                'POST api/rooms/<id:\d+>/join' => 'room/join',
+                'POST api/rooms/<id:\d+>/start' => 'room/start',
+                'POST api/rooms/<id:\d+>/leave' => 'room/leave',
+                'POST api/rooms/<id:\d+>/claim' => 'room/claim',
+
+                // Boss API
+                'GET api/bosses' => 'boss/index',
+                'POST api/bosses' => 'boss/create',
+                'GET api/bosses/<id:\d+>' => 'boss/view',
+
+                // GET nested actions
+                'GET api/<controller:[\w-]+>/<action:[\w-]+>' => '<controller>/<action>',
+                
 
                 // GET collection
                 'GET api/<controller:[\w-]+>' => '<controller>/index',
