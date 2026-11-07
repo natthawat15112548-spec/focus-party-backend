@@ -151,7 +151,8 @@ class RoomController extends ApiController
 
         $title = trim($data['title'] ?? '');
         $subjectCode = $data['subject_code'] ?? null;
-        $location = trim($data['location'] ?? '');
+        $location = trim((string)($data['location'] ?? ''));
+        $location = $location === '' ? null : $location;
         $treeType = $data['tree_type'] ?? '';
 
         $duration = filter_var(
@@ -171,10 +172,6 @@ class RoomController extends ApiController
 
         if ($title === '') {
             $errors['title'] = 'กรุณาระบุชื่อห้อง';
-        }
-
-        if ($location === '') {
-            $errors['location'] = 'กรุณาระบุสถานที่';
         }
 
         if (!in_array($treeType, ['cactus', 'sakura', 'mushroom'], true)) {
@@ -760,7 +757,20 @@ class RoomController extends ApiController
                 : $now;
             $focusedSeconds = max(0, $focusEnd - $focusStart);
             $focusMinutes = (int)floor($focusedSeconds / 60);
-            $expGained = $focusMinutes;
+
+            // หากออกก่อนผ่านครึ่งหนึ่งของเวลาห้อง ให้หัก EXP 2 คะแนน
+            $halfwayAt = (int)$room['started_at']
+                + (int)$room['duration_minutes'] * 60 / 2;
+            $leftBeforeHalfway = $now < $halfwayAt;
+            $requestedExpChange = $focusMinutes - ($leftBeforeHalfway ? 2 : 0);
+
+            // EXP ต้องไม่ติดลบ จึงจำกัดยอดคงเหลือไว้ที่ 0
+            $currentExp = (int)Yii::$app->db->createCommand(
+                'SELECT exp FROM {{%users}} WHERE id = :id FOR UPDATE',
+                [':id' => (int)$user->id]
+            )->queryScalar();
+            $newExp = max(0, $currentExp + $requestedExpChange);
+            $expGained = $newExp - $currentExp;
 
             Yii::$app->db->createCommand()->update(
                 '{{%room_members}}',
@@ -772,11 +782,11 @@ class RoomController extends ApiController
                 ['id' => (int)$member['id']]
             )->execute();
 
-            // เพิ่ม EXP ตามนาทีที่โฟกัสจริง
-            if ($expGained > 0) {
+            // อัปเดต EXP หลังคำนวณโบนัส/ค่าปรับแล้ว
+            if ($expGained !== 0) {
                 Yii::$app->db->createCommand()->update(
                     '{{%users}}',
-                    ['exp' => new \yii\db\Expression('exp + :amount', [':amount' => $expGained])],
+                    ['exp' => $newExp],
                     ['id' => (int)$user->id]
                 )->execute();
             }

@@ -125,8 +125,12 @@ class AuthController extends ApiController
             ];
         }
 
-        // Generate a new token after successful login
-        $user->generateAccessToken();
+        // Reuse the existing token so logging in on another device
+        // does not invalidate the session on the first device.
+        if (empty($user->access_token)) {
+            $user->generateAccessToken();
+        }
+
         $user->updated_at = time();
 
         if (!$user->save(false)) {

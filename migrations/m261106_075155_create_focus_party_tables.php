@@ -47,7 +47,7 @@ class m261106_075155_create_focus_party_tables extends Migration
             'host_id' => $this->integer()->notNull(),
             'title' => $this->string(150)->notNull(),
             'subject_code' => $this->string(50)->null(),
-            'location' => $this->string(150)->notNull(),
+            'location' => $this->string(150)->null(),
             'tree_type' => $this->string(20)->notNull(),
             'duration_minutes' => $this->integer()->notNull(),
             'max_members' => $this->integer()->notNull(),

@@ -191,6 +191,11 @@ class m261106_075806_seed_focus_party_data extends Migration
             // Finished room
             [$roomIds['ห้องอ่าน Database'], $userIds['focus_demo4'], 'completed', 3600, $now - 7200],
             [$roomIds['ห้องอ่าน Database'], $userIds['focus_demo3'], 'completed', 3600, $now - 7200],
+
+            // Host members for rooms 4, 5, and 6
+            [$roomIds['ห้องอ่าน UX/UI Design'], $userIds['focus_demo3'], 'joined', 0, $now],
+            [$roomIds['ห้องอ่าน Python'], $userIds['focus_demo4'], 'joined', 0, $now],
+            [$roomIds['ห้องอ่าน Project'], $userIds['focus_demo2'], 'joined', 0, $now],
         ];
 
         foreach ($members as $member) {

@@ -38,3 +38,6 @@ Thumbs.db
 
 # Local config backups
 /config/*.backup
+
+# Frontend dependencies
+/frontend/node_modules/
